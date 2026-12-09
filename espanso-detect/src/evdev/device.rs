@@ -5,7 +5,6 @@ use anyhow::Result;
 use libc::{input_event, size_t, ssize_t, ENODEV, EWOULDBLOCK, O_CLOEXEC, O_NONBLOCK, O_RDONLY};
 use log::trace;
 use scopeguard::ScopeGuard;
-use std::collections::HashMap;
 use std::os::raw::c_char;
 use std::os::unix::io::AsRawFd;
 use std::{
@@ -15,7 +14,6 @@ use std::{
 use std::{fs::File, os::unix::fs::OpenOptionsExt};
 use thiserror::Error;
 
-use super::sync::ModifiersState;
 use super::{
     ffi::{
         is_keyboard_or_mouse, xkb_key_direction, xkb_keycode_t, xkb_keymap_key_repeats, xkb_state,
@@ -204,70 +202,16 @@ impl Device {
         }
     }
 
-    pub fn update_modifier_state(
-        &mut self,
-        modifiers_state: ModifiersState,
-        modifiers_map: &HashMap<String, u32>,
-    ) {
-        if modifiers_state.alt {
-            self.update_key(
-                *modifiers_map
-                    .get("alt")
-                    .expect("unable to find modifiers key in map"),
-                true,
-            );
+    // Brings the xkb state in step with the device's modifier keys held down
+    // and with the active locks, all given as evdev keys
+    pub fn sync_modifiers(&mut self, held_keys: &[u32], lock_keys: &[u32]) {
+        let offset = EVDEV_OFFSET as u32;
+        for key in held_keys {
+            self.update_key(key + offset, true);
         }
-        if modifiers_state.ctrl {
-            self.update_key(
-                *modifiers_map
-                    .get("ctrl")
-                    .expect("unable to find modifiers key in map"),
-                true,
-            );
-        }
-        if modifiers_state.meta {
-            self.update_key(
-                *modifiers_map
-                    .get("meta")
-                    .expect("unable to find modifiers key in map"),
-                true,
-            );
-        }
-        if modifiers_state.num_lock {
-            self.update_key(
-                *modifiers_map
-                    .get("num_lock")
-                    .expect("unable to find modifiers key in map"),
-                true,
-            );
-            self.update_key(
-                *modifiers_map
-                    .get("num_lock")
-                    .expect("unable to find modifiers key in map"),
-                false,
-            );
-        }
-        if modifiers_state.shift {
-            self.update_key(
-                *modifiers_map
-                    .get("shift")
-                    .expect("unable to find modifiers key in map"),
-                true,
-            );
-        }
-        if modifiers_state.caps_lock {
-            self.update_key(
-                *modifiers_map
-                    .get("caps_lock")
-                    .expect("unable to find modifiers key in map"),
-                true,
-            );
-            self.update_key(
-                *modifiers_map
-                    .get("caps_lock")
-                    .expect("unable to find modifiers key in map"),
-                false,
-            );
+        for key in lock_keys {
+            self.update_key(key + offset, true);
+            self.update_key(key + offset, false);
         }
     }
 }

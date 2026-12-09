@@ -86,3 +86,40 @@ int32_t is_keyboard_or_mouse(int fd) {
 
     return false;
 }
+
+int32_t get_modifiers_flags(int fd) {
+    unsigned long keybits[NLONGS(KEY_CNT)] = {0};
+    unsigned long ledbits[NLONGS(LED_CNT)] = {0};
+    struct input_event events[64];
+    static const struct {
+        int code;
+        int32_t flag;
+    } keys[] = {
+        {KEY_LEFTCTRL, MODIFIER_LEFTCTRL},   {KEY_RIGHTCTRL, MODIFIER_RIGHTCTRL},
+        {KEY_LEFTALT, MODIFIER_LEFTALT},     {KEY_RIGHTALT, MODIFIER_RIGHTALT},
+        {KEY_LEFTSHIFT, MODIFIER_LEFTSHIFT}, {KEY_RIGHTSHIFT, MODIFIER_RIGHTSHIFT},
+        {KEY_LEFTMETA, MODIFIER_LEFTMETA},   {KEY_RIGHTMETA, MODIFIER_RIGHTMETA},
+    };
+    int32_t flags = 0;
+
+    // The state read below already includes the queued events (the fd is non-blocking)
+    while (read(fd, events, sizeof(events)) > 0)
+        ;
+
+    if (ioctl(fd, EVIOCGKEY(sizeof(keybits)), keybits) < 0)
+        return -1;
+    // Devices without LEDs, such as mice, simply leave the LED bits cleared
+    ioctl(fd, EVIOCGLED(sizeof(ledbits)), ledbits);
+
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+        if (evdev_bit_is_set(keybits, keys[i].code))
+            flags |= keys[i].flag;
+    // shortcut: assumes the LEDs show the lock state, which is wrong if they are
+    // remapped (e.g. XKB option grp_led:caps); no other source exists without focus
+    if (evdev_bit_is_set(ledbits, LED_CAPSL))
+        flags |= MODIFIER_CAPS_LOCK;
+    if (evdev_bit_is_set(ledbits, LED_NUML))
+        flags |= MODIFIER_NUM_LOCK;
+
+    return flags;
+}

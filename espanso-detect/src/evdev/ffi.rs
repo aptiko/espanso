@@ -75,4 +75,5 @@ extern "C" {
 #[link(name = "espansodetectevdev", kind = "static")]
 extern "C" {
     pub fn is_keyboard_or_mouse(fd: i32) -> i32;
+    pub fn get_modifiers_flags(fd: i32) -> i32;
 }
