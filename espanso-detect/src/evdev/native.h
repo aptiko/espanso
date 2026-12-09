@@ -24,4 +24,20 @@
 
 extern "C" int32_t is_keyboard_or_mouse(int fd);
 
+// Flags returned by get_modifiers_flags
+#define MODIFIER_LEFTCTRL (1 << 0)
+#define MODIFIER_RIGHTCTRL (1 << 1)
+#define MODIFIER_LEFTALT (1 << 2)
+#define MODIFIER_RIGHTALT (1 << 3)
+#define MODIFIER_LEFTSHIFT (1 << 4)
+#define MODIFIER_RIGHTSHIFT (1 << 5)
+#define MODIFIER_LEFTMETA (1 << 6)
+#define MODIFIER_RIGHTMETA (1 << 7)
+#define MODIFIER_CAPS_LOCK (1 << 8)
+#define MODIFIER_NUM_LOCK (1 << 9)
+
+// Discards the events queued on the device, so that they are not counted twice,
+// then returns the MODIFIER_* flags active on it, or -1 on error
+extern "C" int32_t get_modifiers_flags(int fd);
+
 #endif // ESPANSO_DETECT_EVDEV_H
